@@ -1,0 +1,8 @@
+{
+  "name": "۱۰۰ سلام | مدیریت پرتفوی سرمایه‌گذاری باسلام",
+  "description": "داشبورد مدیریتی جامع مدیریت پرتفوی سرمایه‌گذاری ۱۰۰ سلام و باسلام، تحلیل هوشمند قراردادها و پایش شاخص‌های عملکرد تیم‌ها",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

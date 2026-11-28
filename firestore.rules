@@ -1,0 +1,507 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailKey(emailKey) {
+      return emailKey is string
+        && emailKey.size() >= 3
+        && emailKey.size() <= 160
+        && emailKey.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function userEmailLower() {
+      return ('email' in request.auth.token && request.auth.token.email is string)
+        ? request.auth.token.email.lower()
+        : '';
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        userEmailLower() == 'mamir.mabodi@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function memberDocPath(emailKey) {
+      return /databases/$(database)/documents/team_members/$(emailKey);
+    }
+
+    function hasMemberRecord() {
+      return isVerified()
+        && userEmailLower() != ''
+        && exists(memberDocPath(userEmailLower()));
+    }
+
+    function memberData() {
+      return get(memberDocPath(userEmailLower())).data;
+    }
+
+    function isPortfolioMember() {
+      return isVerified() && (
+        isAdmin() ||
+        (hasMemberRecord() && memberData().role in ['editor', 'viewer'])
+      );
+    }
+
+    function isPortfolioEditor() {
+      return isVerified() && (
+        isAdmin() ||
+        (hasMemberRecord() && memberData().role == 'editor')
+      );
+    }
+
+    function hasTeamScopedRead(teamId) {
+      return hasMemberRecord()
+        && memberData().role in ['team_editor', 'team_viewer']
+        && ('allowedTeamIds' in memberData())
+        && memberData().allowedTeamIds is list
+        && teamId in memberData().allowedTeamIds;
+    }
+
+    function hasTeamScopedEdit(teamId) {
+      return hasMemberRecord()
+        && memberData().role == 'team_editor'
+        && ('allowedTeamIds' in memberData())
+        && memberData().allowedTeamIds is list
+        && teamId in memberData().allowedTeamIds;
+    }
+
+    function canReadTeam(teamId) {
+      return isPortfolioMember() || hasTeamScopedRead(teamId);
+    }
+
+    function isValidContractMap(c) {
+      return c is map
+        && c.keys().hasAll(['contractUrl', 'summary', 'keyHighlights', 'basalamObligations', 'partnerObligations', 'kpis'])
+        && c.keys().hasOnly(['contractUrl', 'summary', 'keyHighlights', 'basalamObligations', 'partnerObligations', 'kpis', 'lastAnalyzedAt'])
+        && c.contractUrl is string && c.contractUrl.size() <= 1500
+        && c.summary is string && c.summary.size() <= 30000
+        && c.keyHighlights is list && c.keyHighlights.size() <= 100
+        && (c.keyHighlights.size() == 0 || c.keyHighlights[0] is string)
+        && c.basalamObligations is list && c.basalamObligations.size() <= 100
+        && (c.basalamObligations.size() == 0 || c.basalamObligations[0] is map)
+        && c.partnerObligations is list && c.partnerObligations.size() <= 100
+        && (c.partnerObligations.size() == 0 || c.partnerObligations[0] is map)
+        && c.kpis is list && c.kpis.size() <= 100
+        && (c.kpis.size() == 0 || c.kpis[0] is map)
+        && (!('lastAnalyzedAt' in c) || (c.lastAnalyzedAt is string && c.lastAnalyzedAt.size() <= 100));
+    }
+
+    function isValidPnlConfigMap(cfg) {
+      return cfg is map
+        && cfg.keys().hasAll(['mode', 'sheetUrl'])
+        && cfg.keys().hasOnly(['mode', 'sheetUrl', 'sheetName', 'unitLabel', 'lastSyncedAt'])
+        && cfg.mode in ['manual', 'sheet', 'hybrid']
+        && cfg.sheetUrl is string && cfg.sheetUrl.size() <= 1500
+        && (!('sheetName' in cfg) || (cfg.sheetName is string && cfg.sheetName.size() <= 200))
+        && (!('unitLabel' in cfg) || (cfg.unitLabel is string && cfg.unitLabel.size() <= 100))
+        && (!('lastSyncedAt' in cfg) || (cfg.lastSyncedAt is string && cfg.lastSyncedAt.size() <= 100));
+    }
+
+    function isValidStatusNoteMap(note) {
+      return note is map
+        && note.keys().hasAll(['currentStatus', 'teamAction', 'followUpAction'])
+        && note.keys().hasOnly(['currentStatus', 'teamAction', 'followUpAction', 'updatedAt', 'analyzedMomentsCount'])
+        && note.currentStatus is string && note.currentStatus.size() <= 3000
+        && note.teamAction is string && note.teamAction.size() <= 3000
+        && note.followUpAction is string && note.followUpAction.size() <= 3000
+        && (!('updatedAt' in note) || (note.updatedAt is string && note.updatedAt.size() <= 100))
+        && (!('analyzedMomentsCount' in note) || note.analyzedMomentsCount is number);
+    }
+
+    function isValidFinancialTelemetryMap(tel) {
+      return tel is map
+        && tel.keys().hasAll(['cashBalance', 'monthlyBurnRate', 'momGrowthPct'])
+        && tel.keys().hasOnly(['cashBalance', 'monthlyBurnRate', 'momGrowthPct', 'cashInjected', 'nonCashTotal', 'updatedAt'])
+        && tel.cashBalance is number
+        && tel.monthlyBurnRate is number
+        && tel.momGrowthPct is number
+        && (!('cashInjected' in tel) || tel.cashInjected is number)
+        && (!('nonCashTotal' in tel) || tel.nonCashTotal is number)
+        && (!('updatedAt' in tel) || (tel.updatedAt is string && tel.updatedAt.size() <= 100));
+    }
+
+    function isValidInvestmentMemoMap(memo) {
+      return memo is map
+        && memo.keys().hasAll([
+          'dealThesisInput', 'dealStructureSummary', 'executiveVerdict',
+          'oneLiner', 'corePainAndCurrentSolution', 'tenXAdvantage', 'focusAndExclusions',
+          'techAndOpsArchitecture', 'scalabilityBottleneck', 'growthFlywheel',
+          'realMarketSize', 'competitorsAndSubstitutes', 'supplierAndCustomerPower',
+          'revenueModel', 'currentTraction', 'unitEconomics', 'liquidityAndRunway',
+          'teamAndTrackRecord', 'capTableSummary', 'macroAndRegulatoryRisks', 'theAsk',
+          'committeeReviews', 'dataGaps'
+        ])
+        && memo.keys().hasOnly([
+          'dealThesisInput', 'dealStructureSummary', 'executiveVerdict',
+          'oneLiner', 'corePainAndCurrentSolution', 'tenXAdvantage', 'focusAndExclusions',
+          'techAndOpsArchitecture', 'scalabilityBottleneck', 'growthFlywheel',
+          'realMarketSize', 'competitorsAndSubstitutes', 'supplierAndCustomerPower',
+          'revenueModel', 'currentTraction', 'unitEconomics', 'liquidityAndRunway',
+          'teamAndTrackRecord', 'capTableSummary', 'macroAndRegulatoryRisks', 'theAsk',
+          'committeeReviews', 'dataGaps', 'generatedAt', 'updatedAt', 'basedOnMomentsCount'
+        ])
+        && memo.dealThesisInput is string && memo.dealThesisInput.size() <= 6000
+        && memo.dealStructureSummary is string && memo.dealStructureSummary.size() <= 4000
+        && memo.executiveVerdict is string && memo.executiveVerdict.size() <= 4000
+        && memo.oneLiner is string && memo.oneLiner.size() <= 1500
+        && memo.corePainAndCurrentSolution is string && memo.corePainAndCurrentSolution.size() <= 3000
+        && memo.tenXAdvantage is string && memo.tenXAdvantage.size() <= 3000
+        && memo.focusAndExclusions is string && memo.focusAndExclusions.size() <= 3000
+        && memo.techAndOpsArchitecture is string && memo.techAndOpsArchitecture.size() <= 3000
+        && memo.scalabilityBottleneck is string && memo.scalabilityBottleneck.size() <= 3000
+        && memo.growthFlywheel is string && memo.growthFlywheel.size() <= 3000
+        && memo.realMarketSize is string && memo.realMarketSize.size() <= 3000
+        && memo.competitorsAndSubstitutes is string && memo.competitorsAndSubstitutes.size() <= 3000
+        && memo.supplierAndCustomerPower is string && memo.supplierAndCustomerPower.size() <= 3000
+        && memo.revenueModel is string && memo.revenueModel.size() <= 3000
+        && memo.currentTraction is string && memo.currentTraction.size() <= 3000
+        && memo.unitEconomics is string && memo.unitEconomics.size() <= 3000
+        && memo.liquidityAndRunway is string && memo.liquidityAndRunway.size() <= 3000
+        && memo.teamAndTrackRecord is string && memo.teamAndTrackRecord.size() <= 3000
+        && memo.capTableSummary is string && memo.capTableSummary.size() <= 3000
+        && memo.macroAndRegulatoryRisks is string && memo.macroAndRegulatoryRisks.size() <= 3000
+        && memo.theAsk is string && memo.theAsk.size() <= 3000
+        && memo.committeeReviews is list && memo.committeeReviews.size() <= 10
+        && (memo.committeeReviews.size() == 0 || memo.committeeReviews[0] is map)
+        && memo.dataGaps is list && memo.dataGaps.size() <= 30
+        && (memo.dataGaps.size() == 0 || memo.dataGaps[0] is string)
+        && (!('generatedAt' in memo) || (memo.generatedAt is string && memo.generatedAt.size() <= 100))
+        && (!('updatedAt' in memo) || (memo.updatedAt is string && memo.updatedAt.size() <= 100))
+        && (!('basedOnMomentsCount' in memo) || memo.basedOnMomentsCount is number);
+    }
+
+    function isValidBackupSheetConfigMap(cfg) {
+      return cfg is map
+        && cfg.keys().hasAll(['spreadsheetId', 'spreadsheetUrl', 'autoBackupEnabled'])
+        && cfg.keys().hasOnly([
+          'spreadsheetId', 'spreadsheetUrl', 'spreadsheetTitle',
+          'autoBackupEnabled', 'mirrorLegacyGasEnabled',
+          'lastBackupAt', 'lastBackupBy', 'lastBackupTeamsCount', 'lastBackupMomentsCount'
+        ])
+        && cfg.spreadsheetId is string && cfg.spreadsheetId.size() <= 200
+        && cfg.spreadsheetUrl is string && cfg.spreadsheetUrl.size() <= 1000
+        && (!('spreadsheetTitle' in cfg) || (cfg.spreadsheetTitle is string && cfg.spreadsheetTitle.size() <= 200))
+        && cfg.autoBackupEnabled is bool
+        && (!('mirrorLegacyGasEnabled' in cfg) || cfg.mirrorLegacyGasEnabled is bool)
+        && (!('lastBackupAt' in cfg) || (cfg.lastBackupAt is string && cfg.lastBackupAt.size() <= 100))
+        && (!('lastBackupBy' in cfg) || (cfg.lastBackupBy is string && cfg.lastBackupBy.size() <= 160))
+        && (!('lastBackupTeamsCount' in cfg) || cfg.lastBackupTeamsCount is number)
+        && (!('lastBackupMomentsCount' in cfg) || cfg.lastBackupMomentsCount is number);
+    }
+
+    function isValidTeamDoc(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'stage', 'pillar', 'source', 'injectionType',
+          'isStarred', 'logoUrl', 'driveUrl', 'estimatedValuation', 'registeredCapital',
+          'investmentAmount', 'revenueShare', 'gmv', 'priorityOrder',
+          'capTable', 'contract', 'pnlRecords', 'pnlConfig', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'stage', 'pillar', 'source', 'injectionType',
+          'isStarred', 'logoUrl', 'driveUrl', 'estimatedValuation', 'registeredCapital',
+          'investmentAmount', 'revenueShare', 'gmv', 'priorityOrder',
+          'capTable', 'contract', 'pnlRecords', 'pnlConfig', 'statusNote', 'tasks',
+          'nonCashBreakdown', 'financialTelemetry', 'investmentMemo', 'description',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 200
+        && data.stage is string && data.stage in ['Watch list', 'Negotiate', 'Contract', 'Portfolio', 'Exit']
+        && data.pillar is string && data.pillar.size() <= 200
+        && data.source is string && data.source.size() <= 100
+        && data.injectionType is string && data.injectionType.size() <= 50
+        && data.isStarred is bool
+        && data.logoUrl is string && data.logoUrl.size() <= 1000
+        && data.driveUrl is string && data.driveUrl.size() <= 1000
+        && data.estimatedValuation is number
+        && data.registeredCapital is number
+        && data.investmentAmount is number
+        && data.revenueShare is string && data.revenueShare.size() <= 100
+        && data.gmv is number
+        && data.priorityOrder is number
+        && data.capTable is list && data.capTable.size() <= 30
+        && (data.capTable.size() == 0 || data.capTable[0] is map)
+        && isValidContractMap(data.contract)
+        && data.pnlRecords is list && data.pnlRecords.size() <= 200
+        && (data.pnlRecords.size() == 0 || data.pnlRecords[0] is map)
+        && isValidPnlConfigMap(data.pnlConfig)
+        && (!('statusNote' in data) || isValidStatusNoteMap(data.statusNote))
+        && (!('tasks' in data) || (data.tasks is list && data.tasks.size() <= 200 && (data.tasks.size() == 0 || data.tasks[0] is map)))
+        && (!('nonCashBreakdown' in data) || (data.nonCashBreakdown is list && data.nonCashBreakdown.size() <= 50 && (data.nonCashBreakdown.size() == 0 || data.nonCashBreakdown[0] is map)))
+        && (!('financialTelemetry' in data) || isValidFinancialTelemetryMap(data.financialTelemetry))
+        && (!('investmentMemo' in data) || isValidInvestmentMemoMap(data.investmentMemo))
+        && (!('description' in data) || (data.description is string && data.description.size() <= 3000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isPortfolioEditorUpdateAllowed() {
+      return isAdmin()
+        || incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'stage', 'pillar', 'source', 'injectionType', 'isStarred',
+          'logoUrl', 'driveUrl', 'estimatedValuation', 'registeredCapital',
+          'investmentAmount', 'revenueShare', 'gmv', 'priorityOrder',
+          'capTable', 'contract', 'pnlRecords', 'pnlConfig', 'statusNote', 'tasks',
+          'nonCashBreakdown', 'financialTelemetry', 'investmentMemo', 'description', 'updatedAt'
+        ]);
+    }
+
+    function isTeamFounderUpdateAllowed() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+        'logoUrl', 'driveUrl', 'estimatedValuation', 'registeredCapital',
+        'investmentAmount', 'revenueShare', 'gmv',
+        'capTable', 'pnlRecords', 'pnlConfig', 'statusNote', 'tasks',
+        'nonCashBreakdown', 'financialTelemetry', 'description', 'updatedAt'
+      ]);
+    }
+
+    function isValidMomentDoc(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'teamId', 'teamName', 'date', 'type',
+          'author', 'summary', 'nextSteps', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'teamId', 'teamName', 'date', 'type',
+          'author', 'summary', 'nextSteps', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && isValidId(data.teamId)
+        && data.teamName is string && data.teamName.size() >= 1 && data.teamName.size() <= 200
+        && data.date is string && data.date.size() <= 40
+        && data.type is string && data.type.size() <= 100
+        && data.author is string && data.author.size() <= 150
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 5000
+        && data.nextSteps is string && data.nextSteps.size() <= 2000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTeamMemberDoc(data) {
+      return data.keys().hasAll(['email', 'name', 'role', 'addedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'name', 'role', 'allowedTeamIds', 'addedBy', 'createdAt', 'updatedAt'])
+        && isValidEmailKey(data.email)
+        && data.name is string && data.name.size() <= 120
+        && data.role in ['editor', 'viewer', 'team_editor', 'team_viewer']
+        && (
+          !('allowedTeamIds' in data) ||
+          (
+            data.allowedTeamIds is list
+            && data.allowedTeamIds.size() <= 20
+            && (data.allowedTeamIds.size() == 0 || data.allowedTeamIds[0] is string)
+          )
+        )
+        && (
+          !(data.role in ['team_editor', 'team_viewer']) ||
+          ('allowedTeamIds' in data && data.allowedTeamIds is list && data.allowedTeamIds.size() >= 1)
+        )
+        && data.addedBy is string && data.addedBy.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceConfigDoc(data) {
+      return data.keys().hasAll(['id', 'customColumnsByBasis', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'customColumnsByBasis', 'backupSheetConfig', 'updatedBy', 'updatedAt'])
+        && data.id == 'default'
+        && data.customColumnsByBasis is map
+        && data.customColumnsByBasis.keys().hasOnly(['stage', 'pillar', 'source'])
+        && (!('backupSheetConfig' in data) || isValidBackupSheetConfigMap(data.backupSheetConfig))
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 160))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWeeklyReviewDoc(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'meetingDate', 'teamIds', 'entriesByTeamId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'meetingDate', 'notes', 'teamIds', 'entriesByTeamId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.meetingDate is string && data.meetingDate.size() <= 60
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 3000))
+        && data.teamIds is list && data.teamIds.size() <= 60
+        && (data.teamIds.size() == 0 || data.teamIds[0] is string)
+        && data.entriesByTeamId is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /teams/{teamId} {
+      allow get: if isValidId(teamId) && canReadTeam(teamId);
+      allow list: if isPortfolioMember() || hasTeamScopedRead(resource.data.id);
+
+      allow create: if isPortfolioEditor()
+        && isValidId(teamId)
+        && isValidTeamDoc(incoming())
+        && incoming().id == teamId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(teamId)
+        && isValidTeamDoc(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isPortfolioEditor() && isPortfolioEditorUpdateAllowed()) ||
+          (hasTeamScopedEdit(teamId) && isTeamFounderUpdateAllowed())
+        );
+
+      allow delete: if isValidId(teamId) && (
+        isAdmin() || (isPortfolioEditor() && existing().ownerId == request.auth.uid)
+      );
+    }
+
+    match /moments/{momentId} {
+      allow get: if isValidId(momentId) && canReadTeam(existing().teamId);
+      allow list: if isPortfolioMember() || hasTeamScopedRead(resource.data.teamId);
+
+      allow create: if isValidId(momentId)
+        && isValidMomentDoc(incoming())
+        && incoming().id == momentId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/teams/$(incoming().teamId))
+        && (isPortfolioEditor() || hasTeamScopedEdit(incoming().teamId));
+
+      allow update: if isValidId(momentId)
+        && isValidMomentDoc(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().teamId == existing().teamId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isPortfolioEditor() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'teamName', 'date', 'type', 'author', 'summary', 'nextSteps', 'updatedAt'
+            ])
+          ) ||
+          (
+            hasTeamScopedEdit(existing().teamId) &&
+            existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'date', 'type', 'author', 'summary', 'nextSteps', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(momentId) && (
+        isAdmin() || (isPortfolioEditor() && existing().ownerId == request.auth.uid)
+      );
+    }
+
+    match /team_members/{emailKey} {
+      allow get: if isVerified() && isValidEmailKey(emailKey) && (
+        isAdmin() || userEmailLower() == emailKey
+      );
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && isValidEmailKey(emailKey)
+        && isValidTeamMemberDoc(incoming())
+        && incoming().email == emailKey
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidEmailKey(emailKey)
+        && isValidTeamMemberDoc(incoming())
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'allowedTeamIds', 'addedBy', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidEmailKey(emailKey);
+    }
+
+    match /workspace_config/{configId} {
+      allow get: if configId == 'default' && isPortfolioMember();
+      allow list: if isPortfolioMember();
+
+      allow create: if isPortfolioEditor()
+        && configId == 'default'
+        && isValidWorkspaceConfigDoc(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow update: if isPortfolioEditor()
+        && configId == 'default'
+        && isValidWorkspaceConfigDoc(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['customColumnsByBasis', 'backupSheetConfig', 'updatedBy', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    match /weekly_reviews/{reviewId} {
+      allow get, list: if isPortfolioMember();
+
+      allow create: if isPortfolioEditor()
+        && isValidId(reviewId)
+        && isValidWeeklyReviewDoc(incoming())
+        && incoming().id == reviewId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isPortfolioEditor()
+        && isValidId(reviewId)
+        && isValidWeeklyReviewDoc(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'meetingDate', 'notes', 'teamIds', 'entriesByTeamId', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(reviewId) && (
+        isAdmin() || (isPortfolioEditor() && existing().ownerId == request.auth.uid)
+      );
+    }
+
+    match /admins/{userId} {
+      allow get: if isVerified() && isValidId(userId) && (
+        isAdmin() || request.auth.uid == userId
+      );
+      allow list, create, update, delete: if false;
+    }
+  }
+}

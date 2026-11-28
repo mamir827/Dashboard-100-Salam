@@ -1,0 +1,114 @@
+@import "tailwindcss";
+
+@layer base {
+  html {
+    font-family: 'Vazirmatn', system-ui, -apple-system, sans-serif;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-feature-settings: "tnum" on, "lnum" on;
+    background-color: #F6F7F9;
+    color: #0F172A;
+  }
+}
+
+.font-mono-ltr {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Executive elevated card surface */
+.exec-card {
+  background-color: #ffffff;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 1px rgba(15, 23, 42, 0.02);
+}
+
+/* Subtle paper texture for the AI Status Sticky Note */
+.paper-note-surface {
+  background-color: #FFFDF5;
+  background-image: linear-gradient(to bottom, transparent 31px, rgba(217, 119, 6, 0.06) 32px);
+  background-size: 100% 32px;
+  border: 1px solid #FDE68A;
+  box-shadow: 0 2px 8px rgba(180, 83, 9, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.45);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.7);
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .exec-card,
+  .paper-note-surface {
+    box-shadow: none !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-break-inside-avoid {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-container {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .weekly-slide-print-sheet {
+    page: weekly-slide-page;
+    width: 100% !important;
+    max-width: 100% !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 16px !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+
+@page weekly-slide-page {
+  size: A4 landscape;
+  margin: 10mm;
+}

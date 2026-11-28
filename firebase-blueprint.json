@@ -1,0 +1,419 @@
+{
+  "entities": {
+    "TeamPortfolioDoc": {
+      "title": "TeamPortfolioDoc",
+      "description": "Full investment portfolio profile, Cap Table, AI contract analysis, KPIs, non-cash breakdown, financial telemetry, and P&L records for a startup team.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Canonical ASCII team document identifier",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the portfolio creator",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Startup or team display name",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "stage": {
+          "type": "string",
+          "description": "Investment lifecycle stage",
+          "enum": ["Watch list", "Negotiate", "Contract", "Portfolio", "Exit"],
+          "maxLength": 40
+        },
+        "pillar": {
+          "type": "string",
+          "description": "Business pillar category",
+          "maxLength": 200
+        },
+        "source": {
+          "type": "string",
+          "description": "Capital source model (e.g., Capex, External-Venture)",
+          "maxLength": 100
+        },
+        "injectionType": {
+          "type": "string",
+          "description": "Capital injection type (Cash or non-Cash)",
+          "maxLength": 50
+        },
+        "isStarred": {
+          "type": "boolean",
+          "description": "Whether the team is pinned in the top priority bar"
+        },
+        "logoUrl": {
+          "type": "string",
+          "description": "Team logo image URL",
+          "maxLength": 1000
+        },
+        "driveUrl": {
+          "type": "string",
+          "description": "Google Drive folder URL for team documents",
+          "maxLength": 1000
+        },
+        "estimatedValuation": {
+          "type": "number",
+          "description": "Estimated valuation in million Tomans"
+        },
+        "registeredCapital": {
+          "type": "number",
+          "description": "Registered capital in million Tomans"
+        },
+        "investmentAmount": {
+          "type": "number",
+          "description": "Investment amount in million Tomans"
+        },
+        "revenueShare": {
+          "type": "string",
+          "description": "Revenue share rate or model label",
+          "maxLength": 100
+        },
+        "gmv": {
+          "type": "number",
+          "description": "Latest GMV in million Tomans"
+        },
+        "priorityOrder": {
+          "type": "number",
+          "description": "Kanban card sort order within column"
+        },
+        "capTable": {
+          "type": "array",
+          "description": "Shareholder columns with editable labels, colors, percentages, and individual shareholders"
+        },
+        "contract": {
+          "type": "object",
+          "description": "Contract analysis summary, key highlights, obligations, and KPIs"
+        },
+        "pnlRecords": {
+          "type": "array",
+          "description": "Periodic P&L entries (weekly, monthly, quarterly, yearly) with date ranges and 9 metrics"
+        },
+        "pnlConfig": {
+          "type": "object",
+          "description": "P&L Google Sheet connection settings and sync metadata"
+        },
+        "statusNote": {
+          "type": "object",
+          "description": "AI-synthesized and editable sticky note summarizing latest team status, team next action, and Basalam follow-up items"
+        },
+        "tasks": {
+          "type": "array",
+          "description": "Structured follow-up tasks with title, description subtitle, assignees, dates, inline task reports, and bi-directional sticky note sync"
+        },
+        "nonCashBreakdown": {
+          "type": "array",
+          "description": "Itemized non-cash service commitments and utilization breakdown (advertising, cloud infrastructure, co-working space, etc.)"
+        },
+        "financialTelemetry": {
+          "type": "object",
+          "description": "Team cash balance, monthly burn rate, MoM growth percentage, and cash vs non-cash capital totals"
+        },
+        "investmentMemo": {
+          "type": "object",
+          "description": "Investment Committee feasibility memo (5-section investor dossier, deal thesis, and 5-chair IC reviews)"
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional general team notes",
+          "maxLength": 3000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "stage",
+        "pillar",
+        "source",
+        "injectionType",
+        "isStarred",
+        "logoUrl",
+        "driveUrl",
+        "estimatedValuation",
+        "registeredCapital",
+        "investmentAmount",
+        "revenueShare",
+        "gmv",
+        "priorityOrder",
+        "capTable",
+        "contract",
+        "pnlRecords",
+        "pnlConfig",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MomentDoc": {
+      "title": "MomentDoc",
+      "description": "Meeting, call, or progress report timeline item linked to a team.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Canonical ASCII moment identifier",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the creator",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "teamId": {
+          "type": "string",
+          "description": "Parent team document ID in /teams",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "teamName": {
+          "type": "string",
+          "description": "Display name of the associated team",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "date": {
+          "type": "string",
+          "description": "Interaction date string",
+          "maxLength": 40
+        },
+        "type": {
+          "type": "string",
+          "description": "Interaction type",
+          "maxLength": 100
+        },
+        "author": {
+          "type": "string",
+          "description": "Author display name",
+          "maxLength": 150
+        },
+        "summary": {
+          "type": "string",
+          "description": "Summary of the meeting or interaction",
+          "minLength": 1,
+          "maxLength": 5000
+        },
+        "nextSteps": {
+          "type": "string",
+          "description": "Action items and next steps",
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "teamId",
+        "teamName",
+        "date",
+        "type",
+        "author",
+        "summary",
+        "nextSteps",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TeamMemberDoc": {
+      "title": "TeamMemberDoc",
+      "description": "Authorized Basalam / 100Salam colleague granted shared access to the cloud portfolio, keyed by lowercase email.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "Colleague verified Google email address (lowercase)",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of colleague",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "description": "Access level: portfolio-wide (editor/viewer) or scoped to specific teams (team_editor/team_viewer)",
+          "enum": ["editor", "viewer", "team_editor", "team_viewer"],
+          "maxLength": 20
+        },
+        "allowedTeamIds": {
+          "type": "array",
+          "description": "Canonical team document IDs accessible when role is team_editor or team_viewer (max 20)"
+        },
+        "addedBy": {
+          "type": "string",
+          "description": "Email of admin who granted access",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp"
+        }
+      },
+      "required": ["email", "name", "role", "addedBy", "createdAt", "updatedAt"]
+    },
+    "WorkspaceConfigDoc": {
+      "title": "WorkspaceConfigDoc",
+      "description": "Shared cloud workspace configuration such as custom Kanban columns.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "enum": ["default"],
+          "maxLength": 40
+        },
+        "customColumnsByBasis": {
+          "type": "object",
+          "description": "Custom Kanban columns grouped by stage, pillar, and source"
+        },
+        "backupSheetConfig": {
+          "type": "object",
+          "description": "Dedicated Google Sheets automatic backup spreadsheet ID, URL, toggles, and last backup metadata"
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Email or UID of user who last updated workspace config",
+          "maxLength": 160
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp"
+        }
+      },
+      "required": ["id", "customColumnsByBasis", "updatedAt"]
+    },
+    "WeeklyReviewDoc": {
+      "title": "WeeklyReviewDoc",
+      "description": "Archived weekly portfolio review session with ordered selected teams, free-text weekly briefs, and AI-generated dynamic executive single slides.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Canonical ASCII weekly review session identifier",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the session creator",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Weekly session title",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "meetingDate": {
+          "type": "string",
+          "description": "Session date label (e.g., Jalali date)",
+          "maxLength": 60
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional general agenda notes for the weekly session",
+          "maxLength": 3000
+        },
+        "teamIds": {
+          "type": "array",
+          "description": "Ordered list of canonical team IDs selected for this weekly review"
+        },
+        "entriesByTeamId": {
+          "type": "object",
+          "description": "Map of teamId to weekly brief text and structured AI dynamic single-slide payload"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp"
+        }
+      },
+      "required": ["id", "ownerId", "title", "meetingDate", "teamIds", "entriesByTeamId", "createdAt", "updatedAt"]
+    },
+    "AdminDoc": {
+      "title": "AdminDoc",
+      "description": "Trusted administrator marker document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "maxLength": 20
+        }
+      },
+      "required": ["role"]
+    }
+  },
+  "firestore": {
+    "/teams/{teamId}": {
+      "schema": { "$ref": "#/entities/TeamPortfolioDoc" },
+      "description": "Shared cloud portfolio teams, Cap Tables, AI contract analyses, KPIs, non-cash breakdowns, telemetry, and P&L records."
+    },
+    "/moments/{momentId}": {
+      "schema": { "$ref": "#/entities/MomentDoc" },
+      "description": "Shared interaction timeline logs linked to parent teams."
+    },
+    "/team_members/{emailKey}": {
+      "schema": { "$ref": "#/entities/TeamMemberDoc" },
+      "description": "Admin-managed colleague allowlist controlling shared portfolio read/write access."
+    },
+    "/workspace_config/{configId}": {
+      "schema": { "$ref": "#/entities/WorkspaceConfigDoc" },
+      "description": "Shared cloud workspace configuration."
+    },
+    "/weekly_reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/WeeklyReviewDoc" },
+      "description": "Shared cloud archive of weekly portfolio review presentations and AI dynamic single-slides."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminDoc" },
+      "description": "Read-only admin registry managed out-of-band."
+    }
+  }
+}
